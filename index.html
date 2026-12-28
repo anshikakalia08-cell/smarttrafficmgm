@@ -1,0 +1,515 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Traffic Management System</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+<div class="app-container">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+        <div class="logo">
+            <span>🚦</span>
+            <h2>Smart Traffic</h2>
+        </div>
+
+        <nav>
+            <a href="#dashboard">🏠 Dashboard</a>
+            <a href="#vehicleWorkspace">🚗 Vehicle Management</a>
+            <a href="#signalWorkspace">🚦 Traffic Signals</a>
+            <a href="#emergencyWorkspace">🚑 Emergency Vehicles</a>
+            <a href="#bstWorkspace">🔍 Vehicle Searching</a>
+            <a href="#roadWorkspace">🛣️ Road Network</a>
+            <a href="#routeWorkspace">📍 Shortest Route</a>
+        </nav>
+
+        <div class="sidebar-footer">
+            <p>Smart Traffic Management</p>
+            <small>DSA Based Project</small>
+        </div>
+    </aside>
+
+
+    <!-- MAIN CONTENT -->
+    <main class="main-content">
+
+        <!-- DASHBOARD -->
+        <section id="dashboard">
+
+            <header class="topbar">
+                <div>
+                    <h1>Smart Traffic Management System</h1>
+                    <p>Intelligent traffic monitoring and management</p>
+                </div>
+                <div class="date-box" id="currentDate"></div>
+            </header>
+
+            <div class="welcome-section">
+                <h2>Welcome to Smart Traffic Management 🚦</h2>
+                <p>
+                    Manage vehicles, traffic signals, emergency services
+                    and road networks through Data Structures and Algorithms.
+                </p>
+            </div>
+
+
+            <!-- STATISTICS -->
+            <div class="stats-grid">
+
+                <div class="stat-card">
+                    <span>🚗</span>
+                    <h3 id="totalVehicles">0</h3>
+                    <p>Total Vehicles</p>
+                </div>
+
+                <div class="stat-card">
+                    <span>🚦</span>
+                    <h3 id="totalSignals">0</h3>
+                    <p>Vehicles in Signal Queue</p>
+                </div>
+
+                <div class="stat-card">
+                    <span>🚑</span>
+                    <h3 id="totalEmergency">0</h3>
+                    <p>Emergency Vehicles</p>
+                </div>
+
+                <div class="stat-card">
+                    <span>🛣️</span>
+                    <h3 id="totalJunctions">0</h3>
+                    <p>Total Junctions</p>
+                </div>
+
+            </div>
+
+
+            <!-- MODULE CARDS -->
+            <div class="section-title">
+                <h2>System Modules</h2>
+                <p>Select a module to manage traffic operations.</p>
+            </div>
+
+            <div class="module-grid">
+
+                <div class="module-card" id="vehicleCard">
+                    <span>🚗</span>
+                    <h3>Vehicle Management</h3>
+                    <p>Add, view, search and delete registered vehicles.</p>
+                    <button data-module="Vehicle Management">Open Module</button>
+                </div>
+
+                <div class="module-card" id="signalCard">
+                    <span>🚦</span>
+                    <h3>Traffic Signal Management</h3>
+                    <p>Manage vehicle queues using Circular Queue.</p>
+                    <button data-module="Traffic Signal Management">Open Module</button>
+                </div>
+
+                <div class="module-card" id="emergencyCard">
+                    <span>🚑</span>
+                    <h3>Emergency Priority</h3>
+                    <p>Give priority to emergency vehicles using Min Heap.</p>
+                    <button data-module="Emergency Priority">Open Module</button>
+                </div>
+
+                <div class="module-card" id="bstCard">
+                    <span>🔍</span>
+                    <h3>Vehicle Searching</h3>
+                    <p>Search vehicle IDs using Binary Search Tree.</p>
+                    <button data-module="Vehicle Searching">Open Module</button>
+                </div>
+
+                <div class="module-card" id="roadCard">
+                    <span>🛣️</span>
+                    <h3>Road Network</h3>
+                    <p>Manage road connections using Graph.</p>
+                    <button data-module="Road Network">Open Module</button>
+                </div>
+
+                <div class="module-card" id="routeCard">
+                    <span>📍</span>
+                    <h3>Shortest Route</h3>
+                    <p>Find the shortest distance using Dijkstra's Algorithm.</p>
+                    <button data-module="Shortest Route">Open Module</button>
+                </div>
+
+            </div>
+
+            <!-- INFORMATION -->
+            <div class="info-section">
+                <h2>Technology Stack</h2>
+                <div class="tech-grid">
+                    <div>C Programming</div>
+                    <div>HTML</div>
+                    <div>CSS</div>
+                    <div>JavaScript</div>
+                    <div>Data Structures</div>
+                    <div>Algorithms</div>
+                </div>
+
+                <h2>Data Structures Used</h2>
+                <ul>
+                    <li>Linked List – Vehicle Management</li>
+                    <li>Circular Queue – Traffic Signal Management</li>
+                    <li>Min Heap – Emergency Vehicle Priority</li>
+                    <li>Binary Search Tree – Vehicle Searching</li>
+                    <li>Graph – Road Network</li>
+                    <li>Dijkstra Algorithm – Shortest Route</li>
+                </ul>
+            </div>
+
+        </section>
+
+
+        <!-- VEHICLE MANAGEMENT WORKSPACE -->
+        <section class="module-workspace" id="vehicleWorkspace">
+
+            <div class="workspace-heading">
+                <h2>🚗 Vehicle Management</h2>
+                <p>Manage registered vehicles using Linked List.</p>
+            </div>
+
+            <div class="panel">
+                <h3>Add New Vehicle</h3>
+
+                <form id="vehicleForm">
+                    <div class="form-group">
+                        <label>Vehicle ID</label>
+                        <input type="number" id="vehicleId" min="1" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Vehicle Number</label>
+                        <input type="text" id="vehicleNumber" required placeholder="e.g. HP-12-AB-1234">
+                    </div>
+
+                    <div class="form-group">
+                        <label>Vehicle Type</label>
+                        <select id="vehicleType" required>
+                            <option value="">Select Type</option>
+                            <option value="Car">Car</option>
+                            <option value="Bike">Bike</option>
+                            <option value="Bus">Bus</option>
+                            <option value="Truck">Truck</option>
+                            <option value="Ambulance">Ambulance</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+
+                    <button type="submit">Add Vehicle</button>
+                </form>
+            </div>
+
+            <div class="panel">
+                <h3>Search Vehicle</h3>
+
+                <form id="vehicleSearchForm">
+                    <div class="form-group">
+                        <label>Enter Vehicle ID</label>
+                        <input type="number" id="searchVehicleId" required>
+                    </div>
+
+                    <button type="submit">Search</button>
+                </form>
+
+                <div id="vehicleSearchResult" class="result-box"></div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-heading">
+                    <h3>Registered Vehicles</h3>
+                    <button type="button" id="refreshVehiclesBtn">Refresh</button>
+                </div>
+
+                <div class="table-container">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Vehicle ID</th>
+                                <th>Vehicle Number</th>
+                                <th>Vehicle Type</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="vehicleTableBody">
+                            <tr><td colspan="4">Loading...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </section>
+
+
+        <!-- TRAFFIC SIGNAL WORKSPACE -->
+        <section class="module-workspace" id="signalWorkspace">
+
+            <div class="workspace-heading">
+                <h2>🚦 Traffic Signal Management</h2>
+                <p>Manage vehicle movement using Circular Queue (FIFO).</p>
+            </div>
+
+            <div class="panel">
+                <h3>Add Vehicle to Signal Queue</h3>
+
+                <form id="signalForm">
+                    <div class="form-group">
+                        <label>Registered Vehicle ID</label>
+                        <input type="number" id="signalVehicleId" min="1" required>
+                    </div>
+
+                    <button type="submit">Add to Queue</button>
+                </form>
+
+                <p class="helper-text">
+                    Only registered vehicles can be added to the signal queue.
+                </p>
+            </div>
+
+            <div class="panel">
+                <div class="panel-heading">
+                    <h3>Waiting Vehicles</h3>
+                    <div class="button-group">
+                        <button type="button" id="refreshSignalBtn">Refresh Queue</button>
+                        <button type="button" id="processSignalBtn">Process Next Vehicle</button>
+                    </div>
+                </div>
+
+                <div class="table-container">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Queue Position</th>
+                                <th>Vehicle ID</th>
+                            </tr>
+                        </thead>
+                        <tbody id="signalTableBody">
+                            <tr><td colspan="2">Loading...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </section>
+
+
+        <!-- EMERGENCY WORKSPACE -->
+        <section class="module-workspace" id="emergencyWorkspace">
+
+            <div class="workspace-heading">
+                <h2>🚑 Emergency Vehicle Priority</h2>
+                <p>Manage emergency vehicles using Min Heap.</p>
+            </div>
+
+            <div class="panel">
+                <h3>Add Emergency Vehicle</h3>
+
+                <form id="emergencyForm">
+                    <div class="form-group">
+                        <label>Registered Vehicle ID</label>
+                        <input type="number" id="emergencyVehicleId" min="1" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Priority Level</label>
+                        <select id="emergencyPriority" required>
+                            <option value="1">1 - Highest Priority</option>
+                            <option value="2">2 - High Priority</option>
+                            <option value="3">3 - Medium Priority</option>
+                            <option value="4">4 - Low Priority</option>
+                            <option value="5">5 - Lowest Priority</option>
+                        </select>
+                    </div>
+
+                    <button type="submit">Add Emergency Vehicle</button>
+                </form>
+
+                <p class="helper-text">
+                    Smaller priority number means higher priority.
+                </p>
+            </div>
+
+            <div class="panel">
+                <div class="panel-heading">
+                    <h3>Emergency Queue</h3>
+                    <div class="button-group">
+                        <button type="button" id="refreshEmergencyBtn">Refresh</button>
+                        <button type="button" id="processEmergencyBtn">Process Highest Priority</button>
+                    </div>
+                </div>
+
+                <div class="table-container">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Vehicle ID</th>
+                                <th>Priority</th>
+                            </tr>
+                        </thead>
+                        <tbody id="emergencyTableBody">
+                            <tr><td colspan="2">Loading...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </section>
+
+
+        <!-- BST WORKSPACE -->
+        <section class="module-workspace" id="bstWorkspace">
+
+            <div class="workspace-heading">
+                <h2>🔍 Vehicle Searching</h2>
+                <p>Insert and search vehicle IDs using Binary Search Tree.</p>
+            </div>
+
+            <div class="panel">
+                <h3>Insert Vehicle ID into BST</h3>
+
+                <form id="bstInsertForm">
+                    <div class="form-group">
+                        <label>Vehicle ID</label>
+                        <input type="number" id="bstVehicleId" min="1" required>
+                    </div>
+
+                    <button type="submit">Insert ID</button>
+                </form>
+            </div>
+
+            <div class="panel">
+                <h3>Search Vehicle ID</h3>
+
+                <form id="bstSearchForm">
+                    <div class="form-group">
+                        <label>Enter Vehicle ID</label>
+                        <input type="number" id="bstSearchId" min="1" required>
+                    </div>
+
+                    <button type="submit">Search in BST</button>
+                </form>
+
+                <div id="bstSearchResult" class="result-box"></div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-heading">
+                    <h3>BST Registered IDs</h3>
+                    <button type="button" id="refreshBstBtn">Refresh</button>
+                </div>
+
+                <div class="table-container">
+                    <table class="data-table">
+                        <thead>
+                            <tr><th>Vehicle ID</th></tr>
+                        </thead>
+                        <tbody id="bstTableBody">
+                            <tr><td>Loading...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </section>
+
+
+        <!-- ROAD NETWORK WORKSPACE -->
+        <section class="module-workspace" id="roadWorkspace">
+
+            <div class="workspace-heading">
+                <h2>🛣️ Road Network Management</h2>
+                <p>Connect junctions using an Undirected Weighted Graph.</p>
+            </div>
+
+            <div class="panel">
+                <h3>Add Road Connection</h3>
+
+                <form id="roadForm">
+                    <div class="form-group">
+                        <label>Starting Junction (0-9)</label>
+                        <input type="number" id="roadStart" min="0" max="9" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Ending Junction (0-9)</label>
+                        <input type="number" id="roadEnd" min="0" max="9" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Distance</label>
+                        <input type="number" id="roadDistance" min="1" required>
+                    </div>
+
+                    <button type="submit">Add Road</button>
+                </form>
+            </div>
+
+            <div class="panel">
+                <div class="panel-heading">
+                    <h3>Road Network Adjacency Matrix</h3>
+                    <button type="button" id="refreshRoadBtn">Refresh Network</button>
+                </div>
+
+                <div id="roadMatrixDisplay" class="table-container">
+                    Loading road network...
+                </div>
+            </div>
+
+        </section>
+
+
+        <!-- SHORTEST ROUTE WORKSPACE -->
+        <section class="module-workspace" id="routeWorkspace">
+
+            <div class="workspace-heading">
+                <h2>📍 Shortest Route Finder</h2>
+                <p>Calculate shortest distance using Dijkstra's Algorithm.</p>
+            </div>
+
+            <div class="panel">
+                <h3>Find Shortest Distance</h3>
+
+                <form id="routeForm">
+                    <div class="form-group">
+                        <label>Source Junction (0-9)</label>
+                        <input type="number" id="routeSource" min="0" max="9" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Destination Junction (0-9)</label>
+                        <input type="number" id="routeDestination" min="0" max="9" required>
+                    </div>
+
+                    <button type="submit">Find Shortest Route</button>
+                </form>
+
+                <div id="routeResult" class="result-box">
+                    Enter source and destination junctions to calculate distance.
+                </div>
+            </div>
+
+        </section>
+
+
+        <!-- FOOTER -->
+        <footer class="footer">
+            <p>Smart Traffic Management System | MCA DSA Project</p>
+            <p>Developed using C, HTML, CSS and JavaScript</p>
+        </footer>
+
+    </main>
+
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script src="script.js"></script>
+
+</body>
+</html>

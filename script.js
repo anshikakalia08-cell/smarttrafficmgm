@@ -1,6 +1,5 @@
 
-const API = "http://localhost:8080";
-
+const API = "https://smarttrafficmgm.onrender.com";
 /* =====================================
    COMMON FUNCTIONS
 ===================================== */

@@ -1,15 +1,18 @@
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <limits.h>
-#include <winsock2.h>
-#include <ws2tcpip.h>
+#include <unistd.h>
+#include <sys/types.h>
+#include <sys/socket.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
+#include <signal.h>
+#include <ctype.h>
 
-#define PORT 8080
 #define MAX 10
 #define BUFFER_SIZE 8192
-
-#pragma comment(lib, "ws2_32.lib")
 
 // ==========================================
 // 1. VEHICLE MANAGEMENT - LINKED LIST
@@ -38,9 +41,6 @@ struct Vehicle *searchVehicle(int id) {
 }
 
 int addVehicle(int id, const char *number, const char *type) {
-    struct Vehicle *temp;
-    struct Vehicle *node;
-
     if (id < 0 || number == NULL || type == NULL ||
         number[0] == '\0' || type[0] == '\0' ||
         strlen(number) >= 20 || strlen(type) >= 20)
@@ -49,7 +49,7 @@ int addVehicle(int id, const char *number, const char *type) {
     if (searchVehicle(id) != NULL)
         return 0;
 
-    node = malloc(sizeof(struct Vehicle));
+    struct Vehicle *node = malloc(sizeof(struct Vehicle));
 
     if (node == NULL)
         return -1;
@@ -62,7 +62,7 @@ int addVehicle(int id, const char *number, const char *type) {
     if (head == NULL) {
         head = node;
     } else {
-        temp = head;
+        struct Vehicle *temp = head;
 
         while (temp->next != NULL)
             temp = temp->next;
@@ -171,13 +171,14 @@ struct Tree *deleteBST(struct Tree *node, int id) {
 }
 
 void displayBST(struct Tree *node, char *output, int *position) {
-    if (node == NULL || *position > BUFFER_SIZE - 40)
+    if (node == NULL || *position >= BUFFER_SIZE - 40)
         return;
 
     displayBST(node->left, output, position);
 
-    *position += sprintf(
+    *position += snprintf(
         output + *position,
+        BUFFER_SIZE - *position,
         "%s%d",
         (*position > 8) ? "," : "",
         node->id
@@ -201,9 +202,7 @@ int addToSignal(int id) {
         return 0;
 
     qRear = (qRear + 1) % MAX;
-
     signalQueue[qRear] = id;
-
     qCount++;
 
     return 1;
@@ -216,7 +215,6 @@ int processSignal() {
     int id = signalQueue[qFront];
 
     qFront = (qFront + 1) % MAX;
-
     qCount--;
 
     if (qCount == 0) {
@@ -261,7 +259,6 @@ int emergencyCount = 0;
 
 void swapEmergency(int a, int b) {
     struct Emergency temp = emergency[a];
-
     emergency[a] = emergency[b];
     emergency[b] = temp;
 }
@@ -274,7 +271,6 @@ void heapifyUp(int i) {
             break;
 
         swapEmergency(parent, i);
-
         i = parent;
     }
 }
@@ -297,7 +293,6 @@ void heapifyDown(int i) {
             break;
 
         swapEmergency(i, smallest);
-
         i = smallest;
     }
 }
@@ -358,7 +353,6 @@ void removeFromEmergency(int id) {
 // ==========================================
 
 int graph[MAX][MAX] = {0};
-
 int vertices = 0;
 
 int addRoad(int a, int b, int distance) {
@@ -416,6 +410,7 @@ int shortestRoute(int source, int destination) {
             if (graph[u][j] > 0 &&
                 !visited[j] &&
                 dist[u] != INT_MAX &&
+                dist[u] <= INT_MAX - graph[u][j] &&
                 dist[u] + graph[u][j] < dist[j]) {
 
                 dist[j] = dist[u] + graph[u][j];
@@ -430,8 +425,32 @@ int shortestRoute(int source, int destination) {
 }
 
 // ==========================================
-// HTTP HELPERS
+// HTTP AND URL HELPERS
 // ==========================================
+
+void urlDecode(const char *source, char *destination, size_t size) {
+    size_t i = 0;
+
+    while (*source && i < size - 1) {
+        if (*source == '%' &&
+            isxdigit((unsigned char)source[1]) &&
+            isxdigit((unsigned char)source[2])) {
+
+            char hex[3] = {source[1], source[2], '\0'};
+            destination[i++] = (char)strtol(hex, NULL, 16);
+            source += 3;
+        }
+        else if (*source == '+') {
+            destination[i++] = ' ';
+            source++;
+        }
+        else {
+            destination[i++] = *source++;
+        }
+    }
+
+    destination[i] = '\0';
+}
 
 void getParameter(
     const char *query,
@@ -439,30 +458,41 @@ void getParameter(
     char *value,
     size_t valueSize
 ) {
-    char pattern[100];
-
     value[0] = '\0';
 
-    snprintf(pattern, sizeof(pattern), "%s=", key);
+    size_t keyLength = strlen(key);
+    const char *current = query;
 
-    const char *start = strstr(query, pattern);
+    while (*current != '\0') {
+        const char *end = strchr(current, '&');
+        size_t length = end ? (size_t)(end - current) : strlen(current);
 
-    if (start == NULL)
-        return;
+        if (length > keyLength &&
+            strncmp(current, key, keyLength) == 0 &&
+            current[keyLength] == '=') {
 
-    start += strlen(pattern);
+            size_t copyLength = length - keyLength - 1;
 
-    size_t i = 0;
+            if (copyLength >= valueSize)
+                copyLength = valueSize - 1;
 
-    while (start[i] != '\0' &&
-           start[i] != '&' &&
-           i + 1 < valueSize) {
+            char encoded[BUFFER_SIZE];
 
-        value[i] = start[i];
-        i++;
+            if (copyLength >= sizeof(encoded))
+                copyLength = sizeof(encoded) - 1;
+
+            memcpy(encoded, current + keyLength + 1, copyLength);
+            encoded[copyLength] = '\0';
+
+            urlDecode(encoded, value, valueSize);
+            return;
+        }
+
+        if (!end)
+            break;
+
+        current = end + 1;
     }
-
-    value[i] = '\0';
 }
 
 int getNumber(const char *query, const char *key) {
@@ -476,44 +506,86 @@ int getNumber(const char *query, const char *key) {
 
     long number = strtol(value, &end, 10);
 
-    if (*end != '\0' ||
-        number < INT_MIN ||
-        number > INT_MAX)
+    if (*end != '\0' || number < INT_MIN || number > INT_MAX)
         return -999999;
 
     return (int)number;
 }
 
-void sendResponse(SOCKET client, const char *body) {
+// Safely format JSON strings
+void jsonEscape(const char *source, char *destination, size_t size) {
+    size_t i = 0;
+
+    while (*source && i < size - 1) {
+        unsigned char c = (unsigned char)*source++;
+
+        if (c == '"' || c == '\\') {
+            if (i + 2 >= size)
+                break;
+
+            destination[i++] = '\\';
+            destination[i++] = (char)c;
+        }
+        else if (c == '\n' || c == '\r' || c == '\t') {
+            if (i + 2 >= size)
+                break;
+
+            destination[i++] = '\\';
+            destination[i++] =
+                c == '\n' ? 'n' : c == '\r' ? 'r' : 't';
+        }
+        else if (c < 32) {
+            if (i + 6 >= size)
+                break;
+
+            i += snprintf(destination + i, size - i, "\\u%04x", c);
+        }
+        else {
+            destination[i++] = (char)c;
+        }
+    }
+
+    destination[i] = '\0';
+}
+
+void sendResponse(int client, const char *body) {
     char response[BUFFER_SIZE + 1024];
 
     int length = snprintf(
         response,
         sizeof(response),
-
         "HTTP/1.1 200 OK\r\n"
         "Content-Type: application/json; charset=utf-8\r\n"
         "Access-Control-Allow-Origin: *\r\n"
         "Access-Control-Allow-Methods: GET, OPTIONS\r\n"
         "Access-Control-Allow-Headers: Content-Type\r\n"
         "Connection: close\r\n"
-        "Content-Length: %d\r\n"
+        "Content-Length: %zu\r\n"
         "\r\n"
         "%s",
-
-        (int)strlen(body),
+        strlen(body),
         body
     );
 
-    if (length > 0)
-        send(client, response, length, 0);
+    if (length > 0 && length < (int)sizeof(response)) {
+        int sent = 0;
+
+        while (sent < length) {
+            int n = send(client, response + sent, length - sent, 0);
+
+            if (n <= 0)
+                break;
+
+            sent += n;
+        }
+    }
 }
 
 // ==========================================
 // API REQUEST HANDLER
 // ==========================================
 
-void handleRequest(SOCKET client, char *request) {
+void handleRequest(int client, char *request) {
     char method[10] = "";
     char path[BUFFER_SIZE] = "";
     char result[BUFFER_SIZE] = "";
@@ -528,6 +600,12 @@ void handleRequest(SOCKET client, char *request) {
     if (strcmp(method, "OPTIONS") == 0) {
         sendResponse(client,
             "{\"success\":true,\"message\":\"CORS ready\"}");
+        return;
+    }
+
+    if (strcmp(method, "GET") != 0) {
+        sendResponse(client,
+            "{\"success\":false,\"message\":\"Method not supported\"}");
         return;
     }
 
@@ -546,10 +624,12 @@ void handleRequest(SOCKET client, char *request) {
             "{\"success\":true,\"message\":\"Smart Traffic Backend Running\"}");
     }
 
-    // ADD VEHICLE + AUTOMATIC BST INSERTION
+    // ADD VEHICLE
     else if (strcmp(path, "/api/vehicle/add") == 0) {
         char number[100];
         char type[100];
+        char safeNumber[256];
+        char safeType[256];
 
         int bstOK = 1;
 
@@ -566,16 +646,42 @@ void handleRequest(SOCKET client, char *request) {
 
             snprintf(result, sizeof(result),
                 "{\"success\":false,\"message\":\"Invalid vehicle details\"}");
-
-        } else {
+        }
+        else {
             status = addVehicle(id, number, type);
 
             if (status == 1) {
-                root = insertBST(root, id, &bstOK);
+                struct Tree *newRoot = insertBST(root, id, &bstOK);
 
-                snprintf(result, sizeof(result),
-                    "{\"success\":true,\"message\":\"Vehicle added successfully and indexed in BST\"}");
-            } else {
+                if (bstOK) {
+                    root = newRoot;
+
+                    snprintf(result, sizeof(result),
+                        "{\"success\":true,\"message\":\"Vehicle added successfully and indexed in BST\"}");
+                }
+                else {
+                    struct Vehicle *temp = head;
+                    struct Vehicle *prev = NULL;
+
+                    while (temp != NULL && temp->id != id) {
+                        prev = temp;
+                        temp = temp->next;
+                    }
+
+                    if (temp != NULL) {
+                        if (prev == NULL)
+                            head = temp->next;
+                        else
+                            prev->next = temp->next;
+
+                        free(temp);
+                    }
+
+                    snprintf(result, sizeof(result),
+                        "{\"success\":false,\"message\":\"BST memory allocation failed\"}");
+                }
+            }
+            else {
                 snprintf(result, sizeof(result),
                     "{\"success\":false,\"message\":\"%s\"}",
                     status == 0 ?
@@ -589,25 +695,30 @@ void handleRequest(SOCKET client, char *request) {
     else if (strcmp(path, "/api/vehicle/list") == 0) {
         struct Vehicle *temp = head;
 
-        int position = snprintf(
-            result, sizeof(result), "{\"vehicles\":["
-        );
+        int position = snprintf(result, sizeof(result),
+            "{\"vehicles\":[");
 
-        while (temp != NULL &&
-               position < (int)sizeof(result) - 100) {
+        while (temp != NULL && position < (int)sizeof(result) - 300) {
+            char safeNumber[256];
+            char safeType[256];
 
-            position += snprintf(
+            jsonEscape(temp->number, safeNumber, sizeof(safeNumber));
+            jsonEscape(temp->type, safeType, sizeof(safeType));
+
+            int written = snprintf(
                 result + position,
                 sizeof(result) - position,
-
                 "%s{\"id\":%d,\"number\":\"%s\",\"type\":\"%s\"}",
-
                 temp == head ? "" : ",",
                 temp->id,
-                temp->number,
-                temp->type
+                safeNumber,
+                safeType
             );
 
+            if (written < 0 || written >= (int)(sizeof(result) - position))
+                break;
+
+            position += written;
             temp = temp->next;
         }
 
@@ -623,23 +734,31 @@ void handleRequest(SOCKET client, char *request) {
             (id == -999999) ? NULL : searchVehicle(id);
 
         if (v != NULL) {
+            char safeNumber[256];
+            char safeType[256];
+
+            jsonEscape(v->number, safeNumber, sizeof(safeNumber));
+            jsonEscape(v->type, safeType, sizeof(safeType));
+
             snprintf(result, sizeof(result),
                 "{\"success\":true,\"id\":%d,\"number\":\"%s\",\"type\":\"%s\"}",
-                v->id, v->number, v->type);
-        } else {
+                v->id, safeNumber, safeType);
+        }
+        else {
             snprintf(result, sizeof(result),
                 "{\"success\":false,\"message\":\"Vehicle not found\"}");
         }
     }
 
-    // DELETE VEHICLE FROM ALL CONNECTED MODULES
+    // DELETE VEHICLE
     else if (strcmp(path, "/api/vehicle/delete") == 0) {
         id = getNumber(query, "id");
 
         if (id == -999999 || searchVehicle(id) == NULL) {
             snprintf(result, sizeof(result),
                 "{\"success\":false,\"message\":\"Vehicle not found\"}");
-        } else {
+        }
+        else {
             struct Vehicle *temp = head;
             struct Vehicle *prev = NULL;
 
@@ -656,7 +775,6 @@ void handleRequest(SOCKET client, char *request) {
             free(temp);
 
             root = deleteBST(root, id);
-
             removeFromSignal(id);
             removeFromEmergency(id);
 
@@ -676,9 +794,7 @@ void handleRequest(SOCKET client, char *request) {
 
         snprintf(result, sizeof(result),
             "{\"success\":%s,\"message\":\"%s\"}",
-
             status ? "true" : "false",
-
             status ?
             "Vehicle added to signal queue" :
             "Vehicle not registered or queue full");
@@ -691,7 +807,8 @@ void handleRequest(SOCKET client, char *request) {
         if (id == -1) {
             snprintf(result, sizeof(result),
                 "{\"success\":false,\"message\":\"Signal queue empty\"}");
-        } else {
+        }
+        else {
             snprintf(result, sizeof(result),
                 "{\"success\":true,\"vehicleId\":%d}", id);
         }
@@ -703,15 +820,18 @@ void handleRequest(SOCKET client, char *request) {
             "{\"queue\":[");
 
         for (int i = 0; i < qCount; i++) {
-            position += snprintf(
+            int written = snprintf(
                 result + position,
                 sizeof(result) - position,
-
                 "%s%d",
-
                 i == 0 ? "" : ",",
                 signalQueue[(qFront + i) % MAX]
             );
+
+            if (written < 0 || written >= (int)(sizeof(result) - position))
+                break;
+
+            position += written;
         }
 
         snprintf(result + position,
@@ -732,9 +852,7 @@ void handleRequest(SOCKET client, char *request) {
 
         snprintf(result, sizeof(result),
             "{\"success\":%s,\"message\":\"%s\"}",
-
             status ? "true" : "false",
-
             status ?
             "Emergency vehicle added" :
             "Vehicle not registered, invalid priority or heap full");
@@ -747,7 +865,8 @@ void handleRequest(SOCKET client, char *request) {
         if (id == -1) {
             snprintf(result, sizeof(result),
                 "{\"success\":false,\"message\":\"No emergency vehicles waiting\"}");
-        } else {
+        }
+        else {
             snprintf(result, sizeof(result),
                 "{\"success\":true,\"vehicleId\":%d}", id);
         }
@@ -759,16 +878,19 @@ void handleRequest(SOCKET client, char *request) {
             "{\"emergency\":[");
 
         for (int i = 0; i < emergencyCount; i++) {
-            position += snprintf(
+            int written = snprintf(
                 result + position,
                 sizeof(result) - position,
-
                 "%s{\"id\":%d,\"priority\":%d}",
-
                 i == 0 ? "" : ",",
                 emergency[i].id,
                 emergency[i].priority
             );
+
+            if (written < 0 || written >= (int)(sizeof(result) - position))
+                break;
+
+            position += written;
         }
 
         snprintf(result + position,
@@ -797,7 +919,8 @@ void handleRequest(SOCKET client, char *request) {
 
                 snprintf(result, sizeof(result),
                     "{\"success\":true,\"message\":\"ID inserted into BST\"}");
-            } else {
+            }
+            else {
                 snprintf(result, sizeof(result),
                     "{\"success\":false,\"message\":\"Memory allocation failed\"}");
             }
@@ -810,9 +933,7 @@ void handleRequest(SOCKET client, char *request) {
 
         snprintf(result, sizeof(result),
             "{\"found\":%s}",
-
-            (id != -999999 &&
-             searchBST(root, id) != NULL) ?
+            (id != -999999 && searchBST(root, id) != NULL) ?
             "true" : "false");
     }
 
@@ -831,7 +952,6 @@ void handleRequest(SOCKET client, char *request) {
     else if (strcmp(path, "/api/road/add") == 0) {
         int a = getNumber(query, "a");
         int b = getNumber(query, "b");
-
         int distance = getNumber(query, "distance");
 
         status = (
@@ -842,9 +962,7 @@ void handleRequest(SOCKET client, char *request) {
 
         snprintf(result, sizeof(result),
             "{\"success\":%s,\"message\":\"%s\"}",
-
             status ? "true" : "false",
-
             status ?
             "Road added successfully" :
             "Invalid road details");
@@ -852,31 +970,39 @@ void handleRequest(SOCKET client, char *request) {
 
     // DISPLAY ROAD NETWORK
     else if (strcmp(path, "/api/road/list") == 0) {
-        int position = snprintf(
-            result, sizeof(result),
-            "{\"vertices\":%d,\"matrix\":[",
-            vertices
-        );
+        int position = snprintf(result, sizeof(result),
+            "{\"vertices\":%d,\"matrix\":[", vertices);
 
         for (int i = 0; i < vertices; i++) {
-            position += snprintf(
+            int written = snprintf(
                 result + position,
                 sizeof(result) - position,
-
                 "%s[",
                 i == 0 ? "" : ","
             );
 
+            if (written < 0 || written >= (int)(sizeof(result) - position))
+                break;
+
+            position += written;
+
             for (int j = 0; j < vertices; j++) {
-                position += snprintf(
+                written = snprintf(
                     result + position,
                     sizeof(result) - position,
-
                     "%s%d",
                     j == 0 ? "" : ",",
                     graph[i][j]
                 );
+
+                if (written < 0 || written >= (int)(sizeof(result) - position))
+                    break;
+
+                position += written;
             }
+
+            if (position >= (int)sizeof(result) - 10)
+                break;
 
             position += snprintf(
                 result + position,
@@ -891,7 +1017,6 @@ void handleRequest(SOCKET client, char *request) {
     // SHORTEST ROUTE
     else if (strcmp(path, "/api/route/shortest") == 0) {
         int source = getNumber(query, "source");
-
         int destination = getNumber(query, "destination");
 
         int distance = shortestRoute(source, destination);
@@ -899,7 +1024,8 @@ void handleRequest(SOCKET client, char *request) {
         if (distance == -1) {
             snprintf(result, sizeof(result),
                 "{\"success\":false,\"message\":\"No route available or invalid junction\"}");
-        } else {
+        }
+        else {
             snprintf(result, sizeof(result),
                 "{\"success\":true,\"source\":%d,\"destination\":%d,\"distance\":%d}",
                 source, destination, distance);
@@ -916,82 +1042,83 @@ void handleRequest(SOCKET client, char *request) {
 }
 
 // ==========================================
-// MAIN SERVER
+// MAIN SERVER - LINUX / RENDER
 // ==========================================
 
 int main() {
-    WSADATA wsa;
-
-    SOCKET serverSocket;
-    SOCKET clientSocket;
+    int serverSocket;
+    int clientSocket;
+    int port = 8080;
 
     struct sockaddr_in serverAddress;
-
     char buffer[BUFFER_SIZE];
+
+    const char *portValue = getenv("PORT");
+
+    if (portValue != NULL) {
+        int value = atoi(portValue);
+
+        if (value > 0 && value <= 65535)
+            port = value;
+    }
+
+    signal(SIGPIPE, SIG_IGN);
 
     printf("\n====================================\n");
     printf(" SMART TRAFFIC MANAGEMENT BACKEND\n");
     printf("====================================\n");
 
-    if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) {
-        printf("Winsock initialization failed!\n");
-        return 1;
-    }
-
     serverSocket = socket(AF_INET, SOCK_STREAM, 0);
 
-    if (serverSocket == INVALID_SOCKET) {
-        printf("Socket creation failed!\n");
-
-        WSACleanup();
-
+    if (serverSocket < 0) {
+        perror("Socket creation failed");
         return 1;
     }
+
+    int opt = 1;
+
+    setsockopt(
+        serverSocket,
+        SOL_SOCKET,
+        SO_REUSEADDR,
+        &opt,
+        sizeof(opt)
+    );
 
     memset(&serverAddress, 0, sizeof(serverAddress));
 
     serverAddress.sin_family = AF_INET;
     serverAddress.sin_addr.s_addr = htonl(INADDR_ANY);
-    serverAddress.sin_port = htons(PORT);
+    serverAddress.sin_port = htons(port);
 
     if (bind(
         serverSocket,
         (struct sockaddr *)&serverAddress,
         sizeof(serverAddress)
-    ) == SOCKET_ERROR) {
-
-        printf("Port binding failed. Is another server using port %d?\n", PORT);
-
-        closesocket(serverSocket);
-        WSACleanup();
-
+    ) < 0) {
+        perror("Port binding failed");
+        close(serverSocket);
         return 1;
     }
 
-    if (listen(serverSocket, 10) == SOCKET_ERROR) {
-        printf("Server listening failed!\n");
-
-        closesocket(serverSocket);
-        WSACleanup();
-
+    if (listen(serverSocket, 10) < 0) {
+        perror("Server listening failed");
+        close(serverSocket);
         return 1;
     }
 
-    printf("\nBackend server running!\n");
-    printf("Address: http://localhost:%d\n", PORT);
-    printf("Press Ctrl+C to stop.\n\n");
+    printf("\nBackend server running on port %d\n", port);
+    printf("Waiting for API requests...\n");
 
     while (1) {
-        int received;
-
         clientSocket = accept(serverSocket, NULL, NULL);
 
-        if (clientSocket == INVALID_SOCKET)
+        if (clientSocket < 0)
             continue;
 
         memset(buffer, 0, sizeof(buffer));
 
-        received = recv(
+        int received = recv(
             clientSocket,
             buffer,
             sizeof(buffer) - 1,
@@ -1006,12 +1133,10 @@ int main() {
             handleRequest(clientSocket, buffer);
         }
 
-        closesocket(clientSocket);
+        close(clientSocket);
     }
 
-    closesocket(serverSocket);
-
-    WSACleanup();
+    close(serverSocket);
 
     return 0;
 }
